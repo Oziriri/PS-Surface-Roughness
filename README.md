@@ -87,7 +87,7 @@ flowchart LR
 | 단계 | 파일 | 구현 내용 |
 |---|---|---|
 | 1. 광원 캘리브레이션 | `CalibrateLight.m` | 크롬볼 마스크의 중앙 70% ROI에서 가장 큰 영역으로 구 중심·반지름 추정 → 반지름 0.75 이내만 사용(가장자리 반사 왜곡 배제) → 가우시안 블러(σ=2) 후 최댓값 95% 이상을 하이라이트로 검출, 모폴로지 정리(`bwareaopen`, `imclose`) → **밝기 가중 무게중심**으로 서브픽셀 위치 계산 → 반사 법칙으로 L 역산. 하이라이트 평균 밝기를 신뢰도 점수로 삼아 상위 N개 LED 선택 |
-| 2. 마스크 자동 처리 | `AutoCropFromMask.m` | **Otsu 자동 임계값**으로 이진화하고 밝은 쪽/어두운 쪽 두 극성을 모두 시도. 연결 성분마다 `30·테두리접촉 + 20·중심거리 + 3·|log(가로/세로)| + 과대면적 패널티 − 10·(중심 포함)` 점수를 매겨 물체를 선택. 마스크 종류가 바뀌어도 임계값을 손으로 바꿀 필요가 없음 |
+| 2. 마스크 자동 처리 | `AutoCropFromMask.m` | **Otsu 자동 임계값**으로 이진화하고 밝은 쪽/어두운 쪽 두 극성을 모두 시도. 연결 성분마다 `30·테두리접촉 + 20·중심거리 + 3·\|log(가로/세로)\| + 과대면적 패널티 − 10·(중심 포함)` 점수를 매겨 물체를 선택. 마스크 종류가 바뀌어도 임계값을 손으로 바꿀 필요가 없음 |
 | 3. 분석 구간 결정 | `Stereo.m` | 마스크 픽셀이 가장 많은 행을 자동 선택(또는 직접 지정) → 유효 구간 중 **중앙 `centerCropRatio`(20%)** 만 남겨 곡면 가장자리의 법선 왜곡 제거 |
 | 4. 입력 전처리 | `Stereo.m` | 분석 행만 읽어 메모리 절약 → 포화(>0.95)·그림자(<0.05) 클리핑 → **LED 밝기 정규화**: LED마다 마스크 내부 95번째 백분위 밝기를 구해 중앙값에 맞추는 gain 보정(법선이 한쪽으로 기우는 현상 완화) → 평균 밝기 0.02 미만 픽셀 제거 |
 | 5. 법선 계산 | `NormalMap.m` | 유효 픽셀 전체를 `[N × 픽셀수]` 행렬로 묶어 **`pinv(L)`을 한 번만 계산**하고 행렬곱 한 번으로 전 픽셀의 법선·반사율 동시 계산. 픽셀 루프 + `inv(L'L)` 방식보다 빠르고, SVD 기반이라 조명 방향이 치우쳐도 수치적으로 안정 |
@@ -313,7 +313,7 @@ flowchart LR
 | Stage | File | What it does |
 |---|---|---|
 | 1. Light calibration | `CalibrateLight.m` | Estimates the sphere center and radius from the largest region in the central 70% ROI of the chrome-ball mask → uses only the inner 0.75 radius (rejects distorted rim reflections) → after a Gaussian blur (σ = 2), takes pixels ≥ 95% of the maximum as the highlight and cleans it with morphology (`bwareaopen`, `imclose`) → **intensity-weighted centroid** for sub-pixel position → light direction by the law of reflection. The mean highlight intensity is used as a confidence score to select the top-N LEDs |
-| 2. Automatic mask | `AutoCropFromMask.m` | Binarizes with **Otsu's threshold** and tries both polarities (bright or dark object). Each connected component is scored by `30·edge contact + 20·center distance + 3·|log(aspect)| + oversize penalty − 10·(contains center)`, and the best one is taken as the object. No manual threshold tuning when the mask type changes |
+| 2. Automatic mask | `AutoCropFromMask.m` | Binarizes with **Otsu's threshold** and tries both polarities (bright or dark object). Each connected component is scored by `30·edge contact + 20·center distance + 3·\|log(aspect)\| + oversize penalty − 10·(contains center)`, and the best one is taken as the object. No manual threshold tuning when the mask type changes |
 | 3. Analysis region | `Stereo.m` | Automatically picks the row with the most mask pixels (or a given row) → keeps only the **central `centerCropRatio` (20%)** of the valid span to remove normal distortion at curved edges |
 | 4. Preprocessing | `Stereo.m` | Reads only the analysis row to save memory → clips saturation (> 0.95) and shadow (< 0.05) → **LED intensity normalization**: matches each LED's 95th-percentile intensity inside the mask to the median with a gain (prevents normals tilting to one side) → drops pixels with mean intensity < 0.02 |
 | 5. Normal estimation | `NormalMap.m` | Stacks all valid pixels into an `[N × pixels]` matrix, **computes `pinv(L)` once**, and gets the normals and albedo of all pixels in one matrix product. Faster than a per-pixel loop with `inv(L'L)`, and SVD-based so it stays stable when light directions are biased |
